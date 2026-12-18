@@ -5,7 +5,7 @@ import os
 
 import streamlit as st
 
-from frontend.api_client import BackendClient
+from api_client import BackendClient
 
 st.set_page_config(page_title="Tárgyaló-foglaló", page_icon="📅", layout="wide")
 st.title("Tárgyaló-foglaló")
