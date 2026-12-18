@@ -1,6 +1,17 @@
 """Integration coverage for API -> service -> SQLAlchemy -> response."""
 
 
+def test_render_postgresql_url_uses_installed_psycopg_driver():
+    from backend.database import normalize_database_url
+
+    assert normalize_database_url(
+        "postgresql://user:secret@host/database?sslmode=require"
+    ) == "postgresql+psycopg://user:secret@host/database?sslmode=require"
+    assert normalize_database_url(
+        "postgres://user:secret@host/database"
+    ) == "postgresql+psycopg://user:secret@host/database"
+
+
 def reservation_payload():
     return {
         "room": "Aqua",
