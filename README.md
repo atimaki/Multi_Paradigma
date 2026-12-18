@@ -101,24 +101,414 @@ A `.github/workflows/tests.yml` Windows 3.11 környezetben `push` és `pull_requ
 
 ## Felhős telepítés
 
-### Render backend
+Ez a rész az első telepítés kézikönyve. A példában az adatbázis neve `booking-db`,
+a backend neve pedig a `render.yaml` szerint `booking-api`. Az alábbi lépéseket
+ebben a sorrendben kell végrehajtani. A szögletes zárójeles részeket mindig a saját
+Render- vagy Streamlit-értékkel kell helyettesíteni.
 
-1. Hozza létre a Render PostgreSQL példányt, és mentse az erőforrás-azonosítót.
-2. Importálja a projektet a `render.yaml` Blueprinttel vagy hozzon létre Python Web Service-t.
-3. Build: `pip install -r requirements.txt`.
-4. Start: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
-5. Állítsa be a tartós `DATABASE_URL` és véletlen `MAINTENANCE_KEY` értékeket.
-6. Az adatbázis nem lehet Render ideiglenes fájlrendszeren lévő SQLite.
+> **Ingyenes telepítés bankkártya nélkül:** a Render továbbra is kínál `Free`
+> Web Service-t és `Free` PostgreSQL adatbázist, de a Blueprint létrehozási
+> folyamata bankkártyaadatot kérhet, illetve fizetős alapértelmezett csomagot
+> választhat. Ebben az esetben lépjen vissza, és hozza létre a backendet kézzel,
+> a következő, 2. lépésben leírt módon. Ne adjon meg bankkártyaadatot és ne
+> válasszon fizetős tervet. A jelen projekt `render.yaml` fájljában is
+> `plan: free` szerepel, de a kézi, különálló Web Service létrehozása a biztos,
+> bankkártya nélküli útvonal.
 
-### Streamlit Community Cloud
+Az ingyenes korlátok és következmények:
 
-1. App fájl: `frontend/app.py`.
-2. Titokként vagy környezeti változóként állítsa a `BACKEND_URL`-t a Render HTTPS-címre.
-3. A Streamlit csak az API-t hívja; a `DATABASE_URL` és Render API-kulcs ne legyen itt.
+- az ingyenes webszolgáltatás 15 perc bejövő kérés nélküli tétlenség után
+  leáll, az első új kérésre körülbelül egy perc alatt indul újra;
+- az ingyenes PostgreSQL 30 nap után lejár és munkaterületenként csak egy
+  ingyenes példány lehet aktív;
+- az ingyenes Web Service fájlrendszere ideiglenes, ezért az adatbázis nem lehet
+  SQLite;
+- ha nincs fizetési mód és elfogynak a havi keretek, a Render számlázás helyett
+  a szolgáltatást felfüggesztheti, illetve az új buildet letilthatja;
+- az ingyenes Web Service nem támogatja a Render Dashboard Shellt vagy
+  SSH-hozzáférést; az inicializálást ezért helyi PowerShellből kell futtatni.
+
+A Render hivatalos ingyenes csomagjainak leírása:
+[Deploy for Free](https://render.com/docs/free) és
+[Render Pricing](https://render.com/pricing).
+
+### 1. Adatbázisadatok összegyűjtése a Render oldalán
+
+1. Nyissa meg a böngészőben a [Render Dashboard](https://dashboard.render.com/)
+   oldalt.
+2. Válassza ki a korábban létrehozott `booking-db` PostgreSQL adatbázist.
+3. Várja meg, amíg a példány állapota `Available`. `Creating`, `Updating` vagy
+   hibás állapotban még ne konfigurálja a backendet.
+4. Az adatbázis oldalán keresse meg és jegyezze fel, ideiglenesen egy helyi,
+   titkos jegyzetbe:
+   - az adatbázis-azonosítót, amely általában `dpg-...` kezdetű;
+   - a PostgreSQL főverziót;
+   - a régiót;
+   - az `Internal Database URL` értékét;
+   - az `External Database URL` értékét.
+
+Ne töltse fel ezeket GitHubra, ne illessze be dokumentációba, és ne mutassa meg
+képernyőmegosztásban. Mindkét URL tartalmazhat felhasználónevet, jelszót és
+hoszt. A Renderen belül futó backendre az **Internal Database URL**, helyi
+gépről végzett inicializálásra, mentésre vagy visszaállításra az
+**External Database URL** szükséges.
+
+SQLAlchemy kapcsolathoz az URL elejének `postgresql://` alakban kell kezdődnie.
+Ha a Render `postgres://` kezdetű értéket mutat, csak az elejét írja át:
+
+```text
+postgres://felhasznalo:...    rossz/átírandó prefix
+postgresql://felhasznalo:...  alkalmazáshoz használandó prefix
+```
+
+### 2. Render backend létrehozása
+
+#### Ajánlott: bankkártya nélküli, kézi Web Service
+
+1. A Render Dashboardon válassza a **New** → **Web Service** menüpontot.
+   **Ne** válassza a Blueprint menüpontot, ha az bankkártya hozzáadását kéri.
+2. Válassza a **Build and deploy from a Git repository** lehetőséget.
+3. Kapcsolja hozzá a megfelelő GitHub-fiókot, ha a Render még nem fér hozzá.
+4. Válassza ki ezt a repositoryt, majd kattintson a **Connect** gombra.
+5. Töltse ki a szolgáltatás beállításait:
+
+   | Mező | Várt érték |
+   |---|---|
+   | Name | `booking-api` |
+   | Language / Runtime | `Python 3` |
+   | Branch | a repository használt ága |
+   | Region | ugyanaz, mint a `booking-db` régiója, lehetőleg `Frankfurt` |
+   | Root Directory | üresen hagyható |
+   | Build Command | `pip install -r requirements.txt` |
+   | Start Command | `uvicorn backend.main:app --host 0.0.0.0 --port $PORT` |
+
+6. A **Instance Type / Compute Plan** listán válassza a `$0 / Free` csomagot.
+   Ha nem lát `Free` lehetőséget, ne folytassa fizetős csomaggal.
+7. A `$PORT` részt ne cserélje ki rögzített számra; azt a Render állítja be
+   automatikusan.
+8. A környezeti változókat még ne töltse ki ezen a képernyőn, ha a Render
+   engedélyezi az üres első létrehozást. A következő lépésben az
+   **Environment** menüben beállíthatók.
+9. Válassza a **Create Web Service** vagy **Deploy Web Service** gombot.
+
+#### Alternatíva: Blueprint csak akkor, ha bankkártya nélkül működik
+
+1. Csak akkor használja a **New** → **Blueprint** menüt, ha a Render nem kér
+   fizetési adatot.
+2. Válassza ki a repositoryt és azt az ágat, amelyen a `render.yaml` található.
+3. Ellenőrizze, hogy a szolgáltatás csomagja `Free`, és ne `Starter` vagy más
+   fizetős terv.
+4. A projekt `render.yaml` fájljában a backendnál most `plan: free` van
+   megadva. Ha a Blueprint előnézetben mégis fizetős terv jelenik meg, törölje
+   az előnézetben létrehozandó szolgáltatást, és használja az előző, kézi
+   Web Service útvonalat.
+
+### 3. Backend-kulcsok és kapcsolat beállítása a Renderen
+
+1. Nyissa meg a Renderen a létrehozott `booking-api` szolgáltatást.
+2. Válassza az **Environment** menüpontot.
+3. Ellenőrizze, vagy szükség esetén adja hozzá az alábbi változókat:
+
+   | Kulcs | Hova jön az érték? |
+   |---|---|
+   | `DATABASE_URL` | A `booking-db` **Internal Database URL** értéke, `postgresql://` prefixszel |
+   | `MAINTENANCE_KEY` | Hosszú, véletlenszerű titkos kulcs; nincs előre meghatározott értéke |
+   | `APP_ENV` | `production` |
+   | `MAINTENANCE_MODE` | `false` |
+   | `PYTHON_VERSION` | `3.11.9` |
+
+4. `MAINTENANCE_KEY`-hez Windows PowerShellben, a helyi projektkönyvtárban
+   futtassa:
+
+   ```powershell
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+
+5. A kimenetet másolja a Render `MAINTENANCE_KEY` mezőjébe. Mentse el ugyanezt
+   biztonságos helyen, mert ezt kell majd a helyi `.env` fájlba is beírni. A kulcs
+   nem kerülhet a GitHub repositoryba.
+6. Kattintson a Renderen a változók mentésére.
+7. Nyissa meg a szolgáltatásnál a **Manual Deploy** → **Deploy latest commit**
+   menüpontot.
+8. A **Logs** fülön várja meg, amíg a folyamat sikeresen települt. A napló
+   elején szerepeljen az `Using Python version 3.11.9`, a végén pedig az, hogy
+   az Uvicorn fut.
+
+#### Hibaelhárítás: a Render Python 3.14-et választ a 3.11.9 helyett
+
+Ha a telepítési naplóban `Using Python version 3.14...` látható, a build
+megbukhat a `pydantic-core` `maturin`/Cargo fordítása közben. A kézi Web
+Service létrehozásakor a `render.yaml` környezeti változói nem feltétlenül
+kerülnek át automatikusan.
+
+1. Nyissa meg a Renderen a `booking-api` szolgáltatást.
+2. Válassza az **Environment** menüpontot.
+3. Adja hozzá vagy javítsa ki a következőt:
+
+   ```dotenv
+   PYTHON_VERSION=3.11.9
+   ```
+
+4. Mentse el a változót, és várja meg a Render automatikus újratelepítését, vagy
+   válassza a **Manual Deploy** → **Deploy latest commit** menüpontot.
+5. A projekt gyökerében lévő `.python-version` fájl ugyanezt a verziót rögzíti.
+   A változót és ezt a fájlt is GitHubra kell feltölteni a következő
+   commitban/pushban.
+6. A következő deploy logjának elején ellenőrizze:
+
+   ```text
+   ==> Using Python version 3.11.9
+   ```
+
+   Ha továbbra is `3.14` látható, törölje vagy javítsa a másik verziómegadást
+   a Render Environment oldalán, majd indítson **Clear build cache & deploy**
+   műveletet.
+
+### 4. Render backend ellenőrzése
+
+1. A `booking-api` áttekintő oldalán másolja ki a szolgáltatás HTTPS-címét.
+   Például:
+
+   ```text
+   https://booking-api-xxxx.onrender.com
+   ```
+
+2. Nyisson új böngészőfület, és fűzze hozzá:
+
+   ```text
+   /health
+   ```
+
+   Teljes példacím:
+
+   ```text
+   https://booking-api-xxxx.onrender.com/health
+   ```
+
+   Várt válasz:
+
+   ```json
+   {"status":"ok"}
+   ```
+
+3. Ha a Render ingyenes szolgáltatása aludt, az első megnyitás akár egy percig
+   is tarthat. Várja meg a választ, és szükség esetén egyszer frissítse az oldalt.
+4. Ellenőrizze a táblákhoz rendelt API-t:
+
+   ```text
+   https://booking-api-xxxx.onrender.com/reservations
+   ```
+
+   Első sikeres indulásnál az üres tömb is megfelelő:
+
+   ```json
+   []
+   ```
+
+### 5. Kezdeti mintaadatok betöltése
+
+A [scripts/init_database.py](E:/C_Sharp/Multi_Paradigma/scripts/init_database.py)
+skript hozza létre a táblákat és csak teljesen üres adatbázisba tölti a három
+fiktív foglalást.
+
+#### Futtatás helyi Windows PowerShellből — Free Web Service esetén kötelező
+
+Az ingyenes Web Service nem nyit Render Shellt, és SSH-n keresztül sem érhető
+el. Ezért a kezdőadatok betöltését a saját Windows gépéről kell indítani, az
+adatbázis **External Database URL** címével.
+
+1. Nyissa meg a **PowerShellt**, nem a Windows Parancssort.
+2. Lépjen a projekt mappájába:
+
+   ```powershell
+   cd E:\C_Sharp\Multi_Paradigma
+   ```
+
+3. Hozzon létre és aktiváljon virtuális környezetet, ha még nincs:
+
+   ```powershell
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   ```
+
+4. Telepítse a függőségeket:
+
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
+
+5. Ha nincs `.env` fájl, másolja le a mintát:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+6. Nyissa meg a projekt gyökerében lévő `.env` fájlt VS Code-ban.
+7. Ideiglenesen írja át csak ezt a sort:
+
+   ```dotenv
+   DATABASE_URL=<a booking-db External Database URL-je>
+   ```
+
+   Ez most szándékosan **External Database URL**, nem a backendhez használt
+   Internal URL, mert a helyi számítógép nem része a Render belső hálózatának.
+8. Ugyanebben a PowerShell-ablakban futtassa:
+
+   ```powershell
+   python -m scripts.init_database
+   ```
+
+9. Várt eredmény:
+
+   ```text
+   Az adatbázis elkészült, három fiktív foglalás betöltve.
+   ```
+
+10. Ha azt kapja, hogy az adatbázis már tartalmaz foglalásokat, ne törölje az
+    adatot, hanem ellenőrizze a következő API-címen a meglévő rekordokat:
+
+    ```text
+    https://booking-api-xxxx.onrender.com/reservations
+    ```
+
+11. A siker után indítson helyileg egy ellenőrzést:
+
+   ```powershell
+   python -c "from scripts.init_database import SEED; print('Várt minta rekordok:', len(SEED))"
+   ```
+
+12. Ha végzett, a helyi futtatáshoz állítsa vissza a `DATABASE_URL` értékét a
+    kívánt helyi SQLite beállításra, hogy a tesztek vagy a helyi alkalmazás ne
+    véletlenül a felhős adatbázist módosítsák:
+
+    ```dotenv
+    DATABASE_URL=sqlite:///./room_booking.db
+    ```
+
+### 6. Feltöltött adatok ellenőrzése
+
+Nyissa meg böngészőben:
+
+```text
+https://booking-api-xxxx.onrender.com/reservations
+```
+
+Három foglalásnak kell megjelennie. Helyi PowerShellből ugyanez:
+
+```powershell
+curl.exe https://booking-api-xxxx.onrender.com/reservations
+```
+
+A statisztika ellenőrzése:
+
+```powershell
+curl.exe https://booking-api-xxxx.onrender.com/statistics
+```
+
+Ha üres választ vagy hibát kap:
+
+1. ellenőrizze a Render `Logs` fület;
+2. ellenőrizze, hogy a Render `DATABASE_URL` az Internal URL;
+3. ellenőrizze, hogy a Render adatbázis `Available`;
+4. ne futtassa újra a manuális csereparancsot — ez az ellenőrzés még az első
+   telepítés része.
+
+### 7. Streamlit Community Cloud beállítása
+
+1. Nyissa meg böngészőben a
+   [Streamlit Community Cloud](https://share.streamlit.io/) oldalt.
+2. Jelentkezzen be, majd válassza a **Create app** vagy **New app** gombot.
+3. Válassza ki:
+   - a GitHub repositoryt;
+   - a megfelelő branchet;
+   - Main file pathként: `frontend/app.py`.
+4. Telepítés előtt nyissa meg az alkalmazás **Advanced settings** részét, vagy
+   telepítés után az alkalmazás **Settings → Secrets** menüjét.
+5. A titkos mezőbe pontosan ezt a TOML-formátumú bejegyzést írja:
+
+   ```toml
+   BACKEND_URL = "https://booking-api-xxxx.onrender.com"
+   ```
+
+6. Cserélje ki a címet a saját Render backend HTTPS-címére. A cím végén ne
+   legyen `/`.
+7. Mentse a beállítást, majd telepítse vagy indítsa újra az alkalmazást.
+8. A Streamlit alkalmazásba **ne** írjon `DATABASE_URL` értéket,
+   Render API-kulcsot vagy adatbázisjelszót. A frontend kizárólag a
+   `BACKEND_URL` segítségével hívja a FastAPI backendet.
+
+### 8. Teljes rendszer ellenőrzése
+
+1. Nyissa meg a Streamlit alkalmazás címét.
+2. Várja meg, amíg a backend és a Streamlit elindulnak.
+3. Ellenőrizze:
+   - három foglalás látható;
+   - a statisztika `3` foglalást mutat;
+   - a tárgyalónkénti diagram tartalmaz adatot;
+   - egy új, nem ütköző foglalás menthető.
+4. Készítsen próbafoglalást a Streamlit űrlapon olyan időpontra, amely nem ütközik
+   a mintaadatokkal.
+5. Készítsen egy második, az előzővel ugyanarra a tárgyalóra és ugyanarra az
+   időszakra eső próbafoglalást. Ennek ütközési hibaüzenetet kell adnia.
+6. Ellenőrizze a Render `Logs` és a Streamlit naplóit, ha bármelyik művelet
+   hibázik.
+
+### 9. Karbantartási hozzáférés előkészítése a helyi gépen
+
+Ez csak a későbbi, engedélyezett adatbáziscsere előkészítése. Az első
+telepítésnél továbbra is csak ellenőrző módot szabad használni.
+
+1. Helyi PowerShellben nyissa meg a projektet:
+
+   ```powershell
+   cd E:\C_Sharp\Multi_Paradigma
+   .\venv\Scripts\Activate.ps1
+   code .env
+   ```
+
+2. A VS Code-ban megnyílt projektgyökérbeli `.env` fájlba írja be:
+
+   ```dotenv
+   RENDER_API_KEY=<Render API-kulcs>
+   RENDER_OWNER_ID=<Render workspace/owner azonosító>
+   RENDER_REGION=frankfurt
+   RENDER_POSTGRES_PLAN=free
+   RENDER_POSTGRES_VERSION=17
+   SOURCE_DATABASE_ID=<booking-db dpg-... azonosítója>
+   RENDER_BACKEND_SERVICE_ID=<booking-api srv-... azonosítója>
+   DATABASE_URL=<booking-db External Database URL-je>
+   BACKEND_URL=<booking-api teljes HTTPS-címe>
+   MAINTENANCE_KEY=<a Render backendben megadott azonos kulcs>
+   ROTATION_APPROVED=false
+   ROTATION_RESOURCE_CONFIRMATION=
+   ROTATION_DELETE_OLD_ALLOWED=false
+   SINGLE_INSTANCE_QUOTA=true
+   VALIDATION_DATABASE_URL=
+   ```
+
+3. A `RENDER_BACKEND_SERVICE_ID` a backend Render-oldaláról olvasható le, és
+   általában `srv-...` kezdetű. Az owner-azonosító a Render workspace/fiók
+   erőforrásadatai között vagy a Render API válaszában található.
+4. A Render API-kulcs létrehozása: **Account Settings** → **API Keys**. A kulcsot
+   csak egyszer mutathatja meg a rendszer; helyezze biztonságosan a helyi `.env`
+   fájlba.
+5. Továbbra is aktivált PowerShell virtuális környezetben futtassa az egyszeri,
+   nem roncsoló ellenőrzést:
+
+   ```powershell
+   python -m maintenance.main --once
+   ```
+
+6. A kimenet hibája esetén először az azonosítókat és az API-hozzáférést
+   javítsa. A `--once` nem csereengedély, és nincs szükség a rotációs
+   kapcsolók engedélyezésére.
+7. Az adatbázis cseréjéhez szükséges tényleges `--rotate` futtatás részletes,
+   kötelező előfeltételei a [docs/FELHOS_CSERE.md](E:/C_Sharp/Multi_Paradigma/docs/FELHOS_CSERE.md)
+   fájlban találhatók. Most, az első bekötéskor azt a parancsot **ne futtassa**.
 
 A Render ingyenes webszolgáltatás leállhat, indulási késleltetése lehet. A bemutatás előtt mindkét alkalmazást elő kell melegíteni. Az ingyenes PostgreSQL körülbelül 30 napos korlátját, az egypéldányos kvótát, régiót és jogosultságot csere előtt ellenőrizni kell.
 
-> **Telepítési állapot:** az alkalmazás és karbantartó kód helyben ellenőrzött, de valódi Render/Streamlit URL, fiókhozzáférés, Render API-kulcs és GitHub-tároló nélkül jogszerűen nem telepíthető és a valódi felhős csere sem futtatható. A közzététel és a 6.5 szakasz igazoló naplójának generálása a `docs/FELHOS_CSERE.md` végén felsorolt művelet; eredményt nélküli mezőt a projekt nem talál ki.
+> **Telepítési állapot:** az alkalmazás és karbantartó kód helyben ellenőrzött, de valódi Render/Streamlit URL, fiókhozzáférés, Render API-kulcs és GitHub-tároló nélkül jogszerűen nem telepíthető és a valódi felhős csere sem futtatható. A közzététel és a 6.5 szakasz igazoló naplójának generálása a `docs/FELHOS_CSERE.md` végén felsorolt művelet; eredmény nélküli mezőt a projekt nem talál ki.
 
 ## Automatizált adatbázis-karbantartás
 
