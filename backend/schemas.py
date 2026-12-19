@@ -34,14 +34,6 @@ class ReservationResponse(ReservationCreate):
 
     model_config = ConfigDict(from_attributes=True)
 
-    @field_validator("starts_at", "ends_at", mode="before")
-    @classmethod
-    def restore_database_timezone(cls, value: datetime) -> datetime:
-        if isinstance(value, datetime) and value.tzinfo is None:
-            return value.replace(tzinfo=UTC)
-        return value
-
-
 class StatisticsResponse(BaseModel):
     total: int
     total_hours: float
