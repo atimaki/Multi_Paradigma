@@ -97,7 +97,7 @@ python -m pytest
 
 A `tests/` legalább egy paraméterezett, kis, rögzített adatokkal dolgozó szabálytesztet, karbantartási döntési eseteket, hibás mentésellenőrzést, megszakított létrehozás utóállapotát és külön, valódi FastAPI→szolgáltatás→SQLAlchemy integrációs tesztet tartalmaz. A tesztfutás önálló memóriabeli SQLite adatbázist hoz létre, nem használ titkot, nem módosít felhőerőforrást.
 
-A `.github/workflows/tests.yml` Windows 3.11 környezetben `push` és `pull_request` eseményre telepíti a rögzített függőségeket és ugyanazt a `python -m pytest` csomagot futtatja. Az aktuális helyi, dokumentált ellenőrzés eredménye `21 passed`. A GitHubon elvégzendő kötelező „hibával piros, javítással zöld” futás adminisztrációját és bizonyítási formátumát a `docs/CI_HIBAJAVITAS.md` írja le; a futási URL-ek csak a valódi GitHub feltöltés után tölthetők ki, így ez a dokumentum nem állít hamis felhős eredményt.
+A `.github/workflows/tests.yml` Windows 3.11 környezetben `push` és `pull_request` eseményre telepíti a rögzített függőségeket és ugyanazt a `python -m pytest` csomagot futtatja. Az aktuális helyi, dokumentált ellenőrzés eredménye `23 passed`. A GitHubon elvégzendő kötelező „hibával piros, javítással zöld” futás adminisztrációját és bizonyítási formátumát a `docs/CI_HIBAJAVITAS.md` írja le; a futási URL-ek csak a valódi GitHub feltöltés után tölthetők ki, így ez a dokumentum nem állít hamis felhős eredményt.
 
 ## Felhős telepítés
 
@@ -512,11 +512,11 @@ A Render ingyenes webszolgáltatás leállhat, indulási késleltetése lehet. A
 > `https://github.com/atimaki/Multi_Paradigma`, a Render backend tényleges címe
 > `https://booking-api-z8sf.onrender.com`, és annak `/health`, illetve
 > `/reservations` végpontja működik. A backend adatbázis-újraindítás után is
-> megtartotta a PostgreSQL rekordokat. A Streamlit alkalmazás URL-jét leadáskor
-> az alkalmazás tényleges Community Cloud-címével kell kitölteni. A teljes 6.5
-> felhős adatbáziscsere még külön, engedélyezett futást és a
-> `docs/FELHOS_CSERE.md` bizonyítási naplóját igényli; a telepített alkalmazás
-> puszta működése ezt nem helyettesíti.
+> megtartotta a PostgreSQL rekordokat. A teljes, engedélyezett 6.5 felhős
+> adatbáziscsere 2026-12-19-én sikeresen lezajlott; a rendezett részleteket és
+> az ellenőrzési eredményeket a `docs/FELHOS_CSERE.md` tartalmazza. A Streamlit
+> alkalmazás URL-jét leadáskor az alkalmazás tényleges Community Cloud-címével
+> kell kitölteni.
 
 ## Automatizált adatbázis-karbantartás
 

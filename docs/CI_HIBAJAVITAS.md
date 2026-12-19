@@ -8,7 +8,7 @@
 - **Ellenőrzés:** ugyanaz a teljes `python -m pytest` csomag az első futásnál
   `1 failed, 12 passed`, a javítás után a projekt akkori állapotában
   `15 passed`. A későbbi karbantartási regressziós tesztek után az aktuális
-  eredmény `21 passed`.
+  eredmény `23 passed`.
 
 ## Kötelező GitHub-bizonyíték létrehozása
 

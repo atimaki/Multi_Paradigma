@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from sqlalchemy import create_engine, text
 
+from backend.database import normalize_database_url
 from maintenance.backup import collect_snapshot, create_backup, restore_backup, verify_restore
 from maintenance.config import MaintenanceSettings
 from maintenance.provider import ProviderError, RenderProvider
@@ -130,6 +132,30 @@ class RotationController:
             await asyncio.sleep(10)
         raise ProviderError("A backend telepítésének ellenőrzése időtúllépett")
 
+    async def _wait_for_database_connectivity(
+        self, database_url: str, timeout_seconds: int = 300
+    ) -> None:
+        deadline = datetime.now(UTC).timestamp() + timeout_seconds
+        last_error: Exception | None = None
+        while datetime.now(UTC).timestamp() < deadline:
+            engine = create_engine(normalize_database_url(database_url))
+            try:
+                with engine.connect() as connection:
+                    connection.execute(text("SELECT 1"))
+                return
+            except Exception as exc:
+                last_error = exc
+                logger.info(
+                    "New database is not accepting SQL connections yet: %s",
+                    type(exc).__name__,
+                )
+            finally:
+                engine.dispose()
+            await asyncio.sleep(10)
+        raise ProviderError(
+            "Az új adatbázis állapotjelzése elérhető, de az SQL-kapcsolat nem kész"
+        ) from last_error
+
     async def rotate(self) -> None:
         self.validate_preconditions(for_rotation=True)
         if not self.settings.rotation_approved:
@@ -238,8 +264,13 @@ class RotationController:
 
         if step in {"created", "restoring"}:
             candidate_id = self.state["candidate_database_id"]
+            candidate = await self.provider.get_database(candidate_id)
+            if not candidate.get("ipAllowList"):
+                await self.provider.enable_database_external_access(candidate_id)
+                await self.provider.wait_until_database_ready(candidate_id)
             connection = await self.provider.get_connection_info(candidate_id)
             target_url = connection["externalConnectionString"]
+            await self._wait_for_database_connectivity(target_url)
             restore_backup(
                 target_url, Path(self.state["backup_path"])
             )

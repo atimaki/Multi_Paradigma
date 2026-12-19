@@ -65,6 +65,9 @@ def test_interrupted_creation_does_not_create_second_resource(tmp_path):
         def __init__(self):
             self.ready_ids = []
 
+        async def get_database(self, database_id):
+            return {"id": database_id, "ipAllowList": [{"cidrBlock": "0.0.0.0/0"}]}
+
         async def wait_until_database_ready(self, database_id):
             self.ready_ids.append(database_id)
             return {"id": database_id}
@@ -151,4 +154,80 @@ def test_provider_retries_transient_read_but_not_database_creation(monkeypatch):
 
     assert read_calls == 3
     assert create_calls == 1
+
+
+def test_render_deploy_request_uses_documented_clear_cache_value(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from maintenance.provider import RenderProvider
+
+    class FakeClient:
+        def __init__(self):
+            self.request_data = None
+
+        async def request(self, method, path, **kwargs):
+            self.request_data = (method, path, kwargs)
+            return httpx.Response(
+                201,
+                json={"id": "deploy-id"},
+                request=httpx.Request(method, path),
+            )
+
+    provider = RenderProvider("test-key")
+    asyncio.run(provider.close())
+    fake = FakeClient()
+    monkeypatch.setattr(provider, "client", fake)
+
+    result = asyncio.run(provider.create_deploy("service-id"))
+
+    assert result == {"id": "deploy-id"}
+    assert fake.request_data == (
+        "POST",
+        "/services/service-id/deploys",
+        {"json": {"clearCache": "do_not_clear"}},
+    )
+
+
+def test_database_creation_allows_external_rotation_connection(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from maintenance.provider import RenderProvider
+
+    class FakeClient:
+        def __init__(self):
+            self.request_data = None
+
+        async def request(self, method, path, **kwargs):
+            self.request_data = (method, path, kwargs)
+            return httpx.Response(
+                201,
+                json={"id": "database-id"},
+                request=httpx.Request(method, path),
+            )
+
+    provider = RenderProvider("test-key")
+    asyncio.run(provider.close())
+    fake = FakeClient()
+    monkeypatch.setattr(provider, "client", fake)
+
+    asyncio.run(
+        provider.create_database(
+            owner_id="owner",
+            name="booking",
+            plan="free",
+            region="frankfurt",
+            version="18",
+        )
+    )
+
+    assert fake.request_data[2]["json"]["ipAllowList"] == [
+        {
+            "cidrBlock": "0.0.0.0/0",
+            "description": "Temporary external rotation access",
+        }
+    ]
 

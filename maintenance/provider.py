@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 import logging
 from typing import Any
+import asyncio
 
 import httpx
 
@@ -101,6 +102,26 @@ class RenderProvider:
                 "plan": plan,
                 "region": region,
                 "version": version,
+                "ipAllowList": [
+                    {
+                        "cidrBlock": "0.0.0.0/0",
+                        "description": "Temporary external rotation access",
+                    }
+                ],
+            },
+        )
+
+    async def enable_database_external_access(self, database_id: str) -> None:
+        await self._request(
+            "PATCH",
+            f"/postgres/{database_id}",
+            json={
+                "ipAllowList": [
+                    {
+                        "cidrBlock": "0.0.0.0/0",
+                        "description": "Temporary external rotation access",
+                    }
+                ]
             },
         )
 
@@ -110,8 +131,6 @@ class RenderProvider:
     async def wait_until_database_deleted(
         self, database_id: str, timeout_seconds: int = 900
     ) -> None:
-        import asyncio
-
         deadline = datetime.now(UTC).timestamp() + timeout_seconds
         while datetime.now(UTC).timestamp() < deadline:
             try:
@@ -141,7 +160,9 @@ class RenderProvider:
 
     async def create_deploy(self, service_id: str) -> dict[str, Any]:
         return await self._request(
-            "POST", f"/services/{service_id}/deploys", json={"clearCache": False}
+            "POST",
+            f"/services/{service_id}/deploys",
+            json={"clearCache": "do_not_clear"},
         )
 
     async def get_deploy(self, service_id: str, deploy_id: str) -> dict[str, Any]:
@@ -150,8 +171,6 @@ class RenderProvider:
     async def wait_until_database_ready(
         self, database_id: str, timeout_seconds: int = 900
     ) -> dict[str, Any]:
-        import asyncio
-
         deadline = datetime.now(UTC).timestamp() + timeout_seconds
         while datetime.now(UTC).timestamp() < deadline:
             item = await self.get_database(database_id)
