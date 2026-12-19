@@ -29,13 +29,21 @@ class RenderProvider:
         await self.client.aclose()
 
     async def _request(
-        self, method: str, path: str, **kwargs: Any
+        self,
+        method: str,
+        path: str,
+        *,
+        retryable: bool | None = None,
+        **kwargs: Any,
     ) -> dict[str, Any]:
-        for attempt in range(3):
+        if retryable is None:
+            retryable = method.upper() in {"GET", "HEAD", "OPTIONS"}
+        attempts = 3 if retryable else 1
+        for attempt in range(attempts):
             try:
                 response = await self.client.request(method, path, **kwargs)
                 if response.status_code == 429 or response.status_code >= 500:
-                    if attempt < 2:
+                    if attempt < attempts - 1:
                         logger.warning(
                             "Transient Render response %s, retry %s",
                             response.status_code,
@@ -45,7 +53,7 @@ class RenderProvider:
                 response.raise_for_status()
                 return response.json() if response.content else {}
             except httpx.TimeoutException as exc:
-                if attempt < 2:
+                if attempt < attempts - 1:
                     continue
                 raise ProviderError("Render API időtúllépés; biztonságos egyeztetés szükséges") from exc
             except httpx.HTTPStatusError as exc:
@@ -55,7 +63,7 @@ class RenderProvider:
                     permanent=permanent,
                 ) from exc
             except httpx.RequestError as exc:
-                if attempt < 2:
+                if attempt < attempts - 1:
                     continue
                 raise ProviderError(f"Render hálózati hiba: {exc}") from exc
         raise AssertionError("unreachable")

@@ -59,5 +59,18 @@ Ha bármelyik pont sikertelen, az írászár maradjon aktív. A `backups/` és `
 
 ## Aktuális becsült állapot
 
-Nem áll rendelkezésre Render API-kulcs, fiókazonosító, felhős adatbázis, elkülönített PostgreSQL-validációs példány vagy jogosultsági engedély. Emiatt a valódi felhős csere bizonyítéka ebben a munkakörnyezetben nem készíthető el, és a dokumentum szándékosan nem tartalmaz szimulált sikerről szóló naplót.
+A következő részek már elkészültek:
+
+- az alkalmazás GitHub-tárhelye és felhős telepítése;
+- az élő Render backend és a Render PostgreSQL adatbázis;
+- működő Streamlit alkalmazás;
+- a helyileg ellenőrzött mentési és állapotkezelési útvonal;
+- a teljes helyi tesztcsomag: `21 passed`.
+
+A 6.5 szakasz szerinti teljes, engedélyezett felhős adatbáziscsere még nem
+történt meg. Ennek végrehajtásához szükséges a Render API-kulcs, az owner-, forrás-
+és backendazonosító, egy egyező PostgreSQL főverziójú elkülönített
+próbavisszaállítási cél, valamint a karbantartási engedélyek helyi, titokként kezelt
+beállítása. Emiatt a fenti bemeneti mezők szándékosan nem tartalmaznak
+szimulált eredményt; a valódi futás után kell kitölteni őket.
 

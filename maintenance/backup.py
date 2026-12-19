@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -10,12 +11,22 @@ import uuid
 
 from sqlalchemy import create_engine, text
 
+from backend.database import normalize_database_url
+
 
 def require_tool(command: str) -> str:
     found = shutil.which(command)
     if not found:
         raise RuntimeError(f"A(z) {command} program nem érhető el a PATH-ban")
     return found
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def create_backup(
@@ -41,6 +52,7 @@ def create_backup(
         "source_database_id": source_id,
         "created_at_utc": timestamp,
         "backup_file": path.name,
+        "sha256": sha256_file(path),
         "verification_id": uuid.uuid4().hex,
     }
     metadata_path.write_text(
@@ -50,6 +62,8 @@ def create_backup(
 
 
 def restore_backup(target_url: str, backup_path: Path) -> None:
+    if not backup_path.is_file():
+        raise FileNotFoundError(f"A mentési fájl nem található: {backup_path}")
     subprocess.run(
         [
             require_tool("pg_restore"),
@@ -66,7 +80,7 @@ def restore_backup(target_url: str, backup_path: Path) -> None:
 
 
 def collect_snapshot(database_url: str) -> dict:
-    engine = create_engine(database_url)
+    engine = create_engine(normalize_database_url(database_url))
     with engine.connect() as connection:
         rows = connection.execute(
             text(

@@ -29,6 +29,30 @@ def test_rotation_decision_for_provider_states(
     assert reason_part in reason
 
 
+def test_non_destructive_check_does_not_require_rotation_confirmation():
+    from maintenance.config import MaintenanceSettings
+    from maintenance.controller import RotationController
+
+    class Provider:
+        async def get_database(self, database_id):
+            assert database_id == "source"
+            return {
+                "id": database_id,
+                "expiresAt": "2026-02-01T00:00:00Z",
+            }
+
+    settings = MaintenanceSettings(
+        render_api_key="test-key",
+        source_database_id="source",
+        rotation_approved=False,
+        rotation_resource_confirmation="",
+    )
+
+    import asyncio
+
+    assert asyncio.run(RotationController(settings, Provider()).check()) is False
+
+
 def test_interrupted_creation_does_not_create_second_resource(tmp_path):
     from maintenance.config import MaintenanceSettings
     from maintenance.controller import RotationController
@@ -75,4 +99,56 @@ def test_interrupted_creation_does_not_create_second_resource(tmp_path):
         asyncio.run(controller.rotate())
     assert provider.ready_ids == ["already-created"]
     assert controller.state["step"] == "created"
+
+
+def test_provider_retries_transient_read_but_not_database_creation(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from maintenance.provider import RenderProvider
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = []
+
+        async def request(self, method, path, **kwargs):
+            self.calls.append((method, path, kwargs))
+            if method == "GET" and len(self.calls) < 3:
+                return httpx.Response(503, request=httpx.Request(method, path))
+            return httpx.Response(
+                503,
+                json={"detail": "still unavailable"},
+                request=httpx.Request(method, path),
+            )
+
+    provider = RenderProvider("test-key")
+    asyncio.run(provider.close())
+    fake = FakeClient()
+    monkeypatch.setattr(provider, "client", fake)
+
+    async def exercise():
+        read_calls = 0
+        try:
+            await provider.get_database("source")
+        except Exception:
+            read_calls = sum(method == "GET" for method, _, _ in fake.calls)
+
+        before_create = len(fake.calls)
+        try:
+            await provider.create_database(
+                owner_id="owner",
+                name="new",
+                plan="free",
+                region="frankfurt",
+                version="17",
+            )
+        except Exception:
+            pass
+        return read_calls, len(fake.calls) - before_create
+
+    read_calls, create_calls = asyncio.run(exercise())
+
+    assert read_calls == 3
+    assert create_calls == 1
 

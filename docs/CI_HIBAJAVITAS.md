@@ -5,7 +5,10 @@
 - **Tünet:** az első API-integrációs futás `ValidationError` hibával állt meg, amikor a létrehozott rekordot válaszmodellel alakítottuk vissza.
 - **Ok:** a Pydantic-kérés UTC-tigényes volt, de az SQLite a `DateTime` értékekből a tesztadatbázisban nem őrizte meg az időzóna-metaadatot. A megbízható kérésvalidációt egyválasz-modellel is újrahasználtuk.
 - **Javítás:** a `ReservationResponse` válaszoldalon a mentett naïve időpontot explicit UTC-nek minősíti; a `ReservationCreate` továbbra is időzónával ellátott bemenetet követel. A tiszta szabály az ORM-ből érkező régi naïve értékeket is UTC-re normalizálja.
-- **Ellenőrzés:** ugyanaz a teljes `python -m pytest` csomag az első futásnál `1 failed, 12 passed`, a javítás után `15 passed`.
+- **Ellenőrzés:** ugyanaz a teljes `python -m pytest` csomag az első futásnál
+  `1 failed, 12 passed`, a javítás után a projekt akkori állapotában
+  `15 passed`. A későbbi karbantartási regressziós tesztek után az aktuális
+  eredmény `21 passed`.
 
 ## Kötelező GitHub-bizonyíték létrehozása
 

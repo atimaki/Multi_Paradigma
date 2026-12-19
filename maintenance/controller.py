@@ -77,19 +77,28 @@ class RotationController:
         logger.info("Database status check: %s", reason)
         return should_rotate
 
-    def validate_preconditions(self) -> None:
-        required = {
-            "Render owner": self.settings.render_owner_id,
-            "source database": self.settings.source_database_id,
-            "backend service": self.settings.render_backend_service_id,
-            "backup directory": str(self.settings.maintenance_backup_dir),
-        }
+    def validate_preconditions(self, *, for_rotation: bool = False) -> None:
+        required = {"source database": self.settings.source_database_id}
+        if for_rotation:
+            required.update(
+                {
+                    "Render owner": self.settings.render_owner_id,
+                    "backend service": self.settings.render_backend_service_id,
+                    "backup directory": str(
+                        self.settings.maintenance_backup_dir
+                    ),
+                }
+            )
         missing = [name for name, value in required.items() if not value]
         if missing:
             raise ProviderError(
                 f"Hiányzó karbantartási előfeltétel: {', '.join(missing)}", permanent=True
             )
-        if self.settings.rotation_resource_confirmation != self.settings.source_database_id:
+        if (
+            for_rotation
+            and self.settings.rotation_resource_confirmation
+            != self.settings.source_database_id
+        ):
             raise ProviderError("A kijelölt erőforrás nincs egyértelműen megerősítve", permanent=True)
 
     async def _set_backend_write_lock(self, enabled: bool) -> None:
@@ -122,7 +131,7 @@ class RotationController:
         raise ProviderError("A backend telepítésének ellenőrzése időtúllépett")
 
     async def rotate(self) -> None:
-        self.validate_preconditions()
+        self.validate_preconditions(for_rotation=True)
         if not self.settings.rotation_approved:
             raise ProviderError("A csere nem engedélyezett", permanent=True)
         if self.state.get("step") == "complete":
@@ -242,16 +251,23 @@ class RotationController:
             ):
                 raise ProviderError("A visszaállítás tartalmi ellenőrzése sikertelen")
             self._save(
-                step="restored", candidate_url_verified=True, target_url=target_url
+                step="restored", candidate_url_verified=True
             )
             step = "restored"
 
         if step in {"restored", "switching"}:
             self._save(step="switching")
+            connection = await self.provider.get_connection_info(
+                self.state["candidate_database_id"]
+            )
+            target_url = (
+                connection.get("internalConnectionString")
+                or connection["externalConnectionString"]
+            )
             await self.provider.update_backend_database_url(
                 self.settings.render_backend_service_id,
                 self.settings.render_backend_env_key,
-                self.state["target_url"],
+                target_url,
             )
             deploy = await self.provider.create_deploy(
                 self.settings.render_backend_service_id
