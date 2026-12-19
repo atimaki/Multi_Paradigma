@@ -8,7 +8,7 @@
 - **Ellenőrzés:** ugyanaz a teljes `python -m pytest` csomag az első futásnál
   `1 failed, 12 passed`, a javítás után a projekt akkori állapotában
   `15 passed`. A későbbi karbantartási regressziós tesztek után az aktuális
-  eredmény `23 passed`.
+  eredmény `24 passed`.
 
 ## GitHub-bizonyíték
 
@@ -26,7 +26,7 @@ ezért a hibás változat nem került Renderre.
 | Állapot | GitHub Actions URL | Eredmény |
 |---|---|---|
 | Hibás változat | https://github.com/atimaki/Multi_Paradigma/actions/runs/50543015183 | `failure`; a válaszidőzóna integrációs teszt hibát jelzett |
-| Javított változat | https://github.com/atimaki/Multi_Paradigma/actions/runs/50543323010 | `success`; minden teszt sikeres, 23 passed |
+| Javított változat | https://github.com/atimaki/Multi_Paradigma/actions/runs/50543323010 | `success`; minden teszt sikeres |
 
 A két URL nyilvános és közvetlenül megnyitható bizonyíték. A leadott `main` ág
 megfelelő, javított állapotú; a hibás változat kizárólag a történeti

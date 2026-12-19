@@ -170,7 +170,16 @@ class RotationController:
 
         if step in {"idle", "preflight"}:
             self._save(step="preflight", source_database_id=source_id)
-            await self.provider.get_database(source_id)
+            source_database = await self.provider.get_database(source_id)
+            if not source_database.get("ipAllowList"):
+                await self.provider.enable_database_external_access(source_id)
+                source_database = await self.provider.wait_until_database_ready(
+                    source_id
+                )
+            source_connection = await self.provider.get_connection_info(source_id)
+            await self._wait_for_database_connectivity(
+                source_connection["externalConnectionString"]
+            )
             await self._set_backend_write_lock(True)
             lock_file = Path(self.settings.maintenance_lock_file)
             lock_file.parent.mkdir(parents=True, exist_ok=True)
@@ -284,6 +293,7 @@ class RotationController:
             self._save(
                 step="restored", candidate_url_verified=True
             )
+            await self.provider.disable_database_external_access(candidate_id)
             step = "restored"
 
         if step in {"restored", "switching"}:

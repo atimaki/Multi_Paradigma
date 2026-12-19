@@ -97,7 +97,7 @@ python -m pytest
 
 A `tests/` legalább egy paraméterezett, kis, rögzített adatokkal dolgozó szabálytesztet, karbantartási döntési eseteket, hibás mentésellenőrzést, megszakított létrehozás utóállapotát és külön, valódi FastAPI→szolgáltatás→SQLAlchemy integrációs tesztet tartalmaz. A tesztfutás önálló memóriabeli SQLite adatbázist hoz létre, nem használ titkot, nem módosít felhőerőforrást.
 
-A `.github/workflows/tests.yml` Windows 3.11 környezetben `push` és `pull_request` eseményre telepíti a rögzített függőségeket és ugyanazt a `python -m pytest` csomagot futtatja. Az aktuális helyi, dokumentált ellenőrzés eredménye `23 passed`. A GitHubon elvégzendő kötelező „hibával piros, javítással zöld” futás adminisztrációját és bizonyítási formátumát a `docs/CI_HIBAJAVITAS.md` írja le; a futási URL-ek csak a valódi GitHub feltöltés után tölthetők ki, így ez a dokumentum nem állít hamis felhős eredményt.
+A `.github/workflows/tests.yml` Windows 3.11 környezetben `push` és `pull_request` eseményre telepíti a rögzített függőségeket és ugyanazt a `python -m pytest` csomagot futtatja. Az aktuális helyi, dokumentált ellenőrzés eredménye `24 passed`. A kötelező, ténylegesen lefutott „hibával piros, javítással zöld” GitHub Actions igazolás és mindkét futás URL-je a `docs/CI_HIBAJAVITAS.md` fájlban található.
 
 ## Felhős telepítés
 

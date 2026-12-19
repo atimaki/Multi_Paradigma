@@ -125,6 +125,13 @@ class RenderProvider:
             },
         )
 
+    async def disable_database_external_access(self, database_id: str) -> None:
+        await self._request(
+            "PATCH",
+            f"/postgres/{database_id}",
+            json={"ipAllowList": []},
+        )
+
     async def delete_database(self, database_id: str) -> None:
         await self._request("DELETE", f"/postgres/{database_id}")
 

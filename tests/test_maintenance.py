@@ -231,3 +231,33 @@ def test_database_creation_allows_external_rotation_connection(monkeypatch):
         }
     ]
 
+
+def test_database_external_access_can_be_closed(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from maintenance.provider import RenderProvider
+
+    class FakeClient:
+        async def request(self, method, path, **kwargs):
+            self.request_data = (method, path, kwargs)
+            return httpx.Response(
+                200,
+                json={"ipAllowList": []},
+                request=httpx.Request(method, path),
+            )
+
+    provider = RenderProvider("test-key")
+    asyncio.run(provider.close())
+    fake = FakeClient()
+    monkeypatch.setattr(provider, "client", fake)
+
+    asyncio.run(provider.disable_database_external_access("database-id"))
+
+    assert fake.request_data == (
+        "PATCH",
+        "/postgres/database-id",
+        {"json": {"ipAllowList": []}},
+    )
+

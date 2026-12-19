@@ -61,7 +61,7 @@ Egyetlen futás állapotsora legyen:
 
 Ha bármelyik pont sikertelen, az írászár maradjon aktív. A `backups/` és `maintenance/state/rotation.json` tartalmát meg kell őrizni; a parancs újraindítása a futás azonos nevű, már rögzített erőforrását egyezteti.
 
-## Aktuális becsült állapot
+## Aktuális állapot
 
 A következő részek már elkészültek:
 
@@ -69,9 +69,8 @@ A következő részek már elkészültek:
 - az élő Render backend és a Render PostgreSQL adatbázis;
 - működő Streamlit alkalmazás;
 - a helyileg ellenőrzött mentési és állapotkezelési útvonal;
-- a teljes helyi tesztcsomag: `23 passed`.
+- a teljes helyi tesztcsomag: `24 passed`.
 
-A 6.5 szakasz szerinti teljes, engedélyezett felhős adatbáziscsere még nem
 A 6.5 szakasz szerinti teljes, engedélyezett felhős adatbáziscsere megtörtént.
 Az alábbi események ugyanazon tartós állapotfájlból, új erőforrás duplikálása
 nélkül következtek:
@@ -88,7 +87,9 @@ nélkül következtek:
 10. a backend `DATABASE_URL` átállítása és sikeres deploy;
 11. `GET /reservations` `200`, négy azonos rekord;
 12. hitelesített próbaírás és törlés `probe_id=5`;
-13. `MAINTENANCE_MODE=false` deploy és `step=complete`.
+13. `MAINTENANCE_MODE=false` deploy és `step=complete`;
+14. az ideiglenes külső IP-hozzáférés visszazárása, miközben a backend az Internal
+    kapcsolatcímet használja.
 
 Az első API-kísérlet során a Render deploy-végpont elutasította a korábbi
 boolean `clearCache` értéket. A javítás a dokumentált `"do_not_clear"` értékre
